@@ -194,10 +194,11 @@ public struct StreamHasher: Sendable {
     /// @returns the digests of everything read from the
     /// @param stream provided, which is opened and closed, with the
     /// @param functions provided, calling
-    /// @param progress with the number of bytes read so far after each buffer
-    /// @throws the stream's error if reading it fails
+    /// @param progress with the number of bytes read so far after each buffer, which can throw to stop reading, e.g.
+    /// a `CancellationError` when the task hashing it is cancelled
+    /// @throws the stream's error if reading it fails, or the error `progress` throws
     public static func digests(of stream: InputStream, _ functions: some Sequence<HashFunction> = HashFunction.allCases,
-                               progress: ((Int) -> Void)? = nil) throws -> [HashFunction: Data] {
+                               progress: ((Int) throws -> Void)? = nil) throws -> [HashFunction: Data] {
         var hasher = StreamHasher(functions)
         var buffer = [UInt8](repeating: 0, count: bufferSize)
         var bytesRead = 0
@@ -213,7 +214,7 @@ public struct StreamHasher: Sendable {
             }
             buffer.withUnsafeBytes { hasher.update(UnsafeRawBufferPointer(rebasing: $0[0..<count])) }
             bytesRead += count
-            progress?(bytesRead)
+            try progress?(bytesRead)
         }
         return hasher.finalize()
     }

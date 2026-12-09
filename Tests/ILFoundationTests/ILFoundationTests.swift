@@ -104,6 +104,18 @@ final class ILFoundationTests: XCTestCase {
         XCTAssertEqual(digests[.sha1]?.hexString, nullHashes[.sha1])
     }
 
+    func testStreamHasherStopsWhenProgressThrows() {
+        let large = Data(repeating: 0x61, count: 1024 * 1024)
+        var calls = 0
+        XCTAssertThrowsError(try StreamHasher.digests(of: InputStream(data: large), [.md5]) { _ in
+            calls += 1
+            throw CancellationError()
+        }) { error in
+            XCTAssertTrue(error is CancellationError)
+        }
+        XCTAssertEqual(calls, 1) // it stopped reading after the first buffer
+    }
+
     func testStreamHasherUnreadableFile() {
         let missing = InputStream(url: URL(fileURLWithPath: "/no/such/file"))!
         XCTAssertThrowsError(try StreamHasher.digests(of: missing, [.md5]))
