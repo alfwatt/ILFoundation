@@ -54,19 +54,20 @@ public extension URL {
         self.init(string: "\(Self.dataScheme):\(header),\(payload)")
     }
 
-    /// the contents of a `data:` URL, or nil if it isn't one
+    /// the contents of a `data:` URL, or nil if it isn't one. The scheme and the encoding's name can be in any case,
+    /// the media type is lowercased, and base64 can be broken into lines
     var dataURLContents: DataURLContents? {
-        guard scheme == Self.dataScheme else { return nil }
+        guard scheme?.lowercased() == Self.dataScheme else { return nil }
         let url = absoluteString.dropFirst(Self.dataScheme.count + 1) // "data:"
         let header = url.prefix { $0 != "," }
         let payload = url.dropFirst(header.count + 1)
         var contents = DataURLContents(data: nil, mediaType: "", parameters: [:], encoding: nil)
         for part in header.split(separator: ";") {
-            if let encoding = DataURLEncoding(rawValue: String(part)) {
+            if let encoding = DataURLEncoding(rawValue: part.lowercased()) {
                 contents.encoding = encoding
             }
             else if part.contains("/") {
-                contents.mediaType = String(part)
+                contents.mediaType = part.lowercased()
             }
             else if let equals = part.firstIndex(of: "=") {
                 contents.parameters[String(part[..<equals])] = String(part[part.index(after: equals)...])
@@ -74,7 +75,7 @@ public extension URL {
         }
         if !payload.isEmpty, let decoded = String(payload).removingPercentEncoding {
             switch contents.encoding {
-            case .base64: contents.data = Data(base64Encoded: decoded)
+            case .base64: contents.data = Data(base64Encoded: decoded, options: .ignoreUnknownCharacters)
             case .hex: contents.data = Data(hexString: decoded)
             case .utf8, nil: contents.data = Data(decoded.utf8)
             }
@@ -118,7 +119,7 @@ extension URL {
     /// @returns the comma separated values of a `data:` URL of the
     /// @param type provided, or nil if it isn't one
     func xTypeValues(_ type: String) -> [String]? {
-        guard scheme == Self.dataScheme else { return nil }
+        guard scheme?.lowercased() == Self.dataScheme else { return nil }
         let url = absoluteString.dropFirst(Self.dataScheme.count + 1)
         let prefix = "x-type/\(type),"
         guard url.hasPrefix(prefix) else { return nil }
@@ -227,7 +228,7 @@ public extension NSRegularExpression {
     /// the expression in a
     /// @param dataURL of the `x-type/regex` type, or nil if it isn't one or the pattern isn't valid
     convenience init?(dataURL: URL) {
-        guard let scheme = dataURL.scheme, scheme == URL.dataScheme else { return nil }
+        guard dataURL.scheme?.lowercased() == URL.dataScheme else { return nil }
         let url = dataURL.absoluteString.dropFirst(URL.dataScheme.count + 1)
         let prefix = "x-type/regex,"
         guard url.hasPrefix(prefix), let pattern = String(url.dropFirst(prefix.count)).removingPercentEncoding else { return nil }

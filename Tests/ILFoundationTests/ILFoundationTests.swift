@@ -220,6 +220,14 @@ final class ILFoundationTests: XCTestCase {
         XCTAssertEqual(contents.data, Data("the data:1234,5678".utf8))
     }
 
+    // DATA:Text/Plain;BASE64,SGVs\nbG8=
+    func testDataURLCaseAndLineBreaks() throws {
+        let contents = try XCTUnwrap(URL(string: "DATA:Text/Plain;BASE64,SGVs%0D%0AbG8=")?.dataURLContents)
+        XCTAssertEqual(contents.mediaType, "text/plain")
+        XCTAssertEqual(contents.encoding, .base64)
+        XCTAssertEqual(contents.data, Data("Hello".utf8))
+    }
+
     func testNotADataURL() throws {
         let url = try XCTUnwrap(URL(string: "https://istumbler.net/"))
         XCTAssertNil(url.dataURLContents)
